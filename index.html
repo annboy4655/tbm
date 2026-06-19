@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>안전점검 사진첩</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+    background: #e8ecf0;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  /* ── 상단 컨트롤 바 ── */
+  .toolbar {
+    background: #fff;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+  .toolbar h1 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #333;
+    white-space: nowrap;
+  }
+  .toolbar input[type="text"] {
+    flex: 1;
+    min-width: 180px;
+    border: 1.5px solid #ccc;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .toolbar input[type="text"]:focus { border-color: #3a7bd5; }
+  .btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: #3a7bd5; color: #fff; }
+  .btn-primary:hover { background: #2f69c0; }
+  .btn-danger  { background: #e74c3c; color: #fff; }
+  .btn-danger:hover  { background: #c0392b; }
+  .btn-secondary { background: #f0f0f0; color: #444; border: 1.5px solid #ccc; }
+  .btn-secondary:hover { background: #e4e4e4; }
+  .btn-print { background: #27ae60; color: #fff; }
+  .btn-print:hover { background: #219150; }
+
+  /* ── A4 용지 ── */
+  .paper-wrap {
+    display: flex;
+    justify-content: center;
+  }
+  .paper {
+    background: #fff;
+    width: 794px;           /* A4 96dpi */
+    min-height: 1123px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.15);
+    padding: 28px 28px 36px;
+    border-radius: 4px;
+  }
+
+  /* ── 제목 행 ── */
+  .doc-title-row {
+    border: 1.5px solid #555;
+    border-bottom: none;
+    text-align: center;
+    padding: 8px 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #222;
+    background: #f5f7ff;
+    position: relative;
+  }
+  .doc-title-row input {
+    border: none;
+    background: transparent;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    letter-spacing: 1px;
+    color: #222;
+    width: 100%;
+    outline: none;
+  }
+
+  /* ── 섹션 테이블 ── */
+  .section-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1.5px solid #555;
+  }
+  .section-table td, .section-table th {
+    border: 1.5px solid #555;
+    vertical-align: middle;
+  }
+  .label-cell {
+    width: 44px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #333;
+    writing-mode: horizontal-tb;
+    padding: 8px 4px;
+    background: #f5f7ff;
+    line-height: 1.6;
+    letter-spacing: 0;
+  }
+  .photo-cell {
+    height: 290px;
+    padding: 6px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .photo-cell:hover { background: #f0f5ff; }
+  .photo-cell.has-photo { cursor: default; }
+  .photo-cell.has-photo:hover { background: #fff; }
+
+  /* 빈 칸 안내 */
+  .empty-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #bbb;
+    font-size: 12px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .empty-hint svg { opacity: .4; }
+
+  /* 업로드된 사진 */
+  .cell-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    border-radius: 3px;
+    display: block;
+  }
+  /* 사진 위 삭제 버튼 */
+  .remove-btn {
+    position: absolute;
+    top: 6px; right: 6px;
+    background: rgba(0,0,0,.55);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 24px; height: 24px;
+    font-size: 13px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    z-index: 2;
+  }
+  .photo-cell:hover .remove-btn { display: flex; }
+
+  /* hidden file input */
+  #fileInput { display: none; }
+
+  /* ── 섹션 추가 버튼 줄 ── */
+  .add-section-row {
+    margin-top: 14px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  /* ── 인쇄 ── */
+  @media print {
+    @page { size: A4; margin: 15mm 10mm; }
+    body { background: #fff; padding: 0; margin: 0; }
+    .toolbar, .add-section-row, .remove-btn, .empty-hint { display: none !important; }
+    .paper-wrap { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .paper { box-shadow: none; border-radius: 0; width: 100%; min-height: unset; padding: 10mm 5mm; page-break-after: avoid; }
+    .photo-cell { cursor: default; }
+    * { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 컨트롤 바 -->
+<div class="toolbar">
+  <h1>📋 사진첩 편집</h1>
+  <input type="text" id="mainTitle" placeholder="제목 입력 (예: 미사터널 안전점검 사진첩(26.06.17))"
+         value="미사터널 안전점검 사진첩(26.06.17)" oninput="updateTitle()">
+  <button class="btn btn-secondary" onclick="addSection('TBM\n활동')">+ TBM 섹션 추가</button>
+  <button class="btn btn-secondary" onclick="addSection('점검\n활동')">+ 점검 섹션 추가</button>
+  <button class="btn btn-secondary" onclick="addSection('기타\n활동')">+ 기타 섹션 추가</button>
+  <button class="btn btn-print" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+</div>
+
+<!-- A4 용지 -->
+<div class="paper-wrap">
+  <div class="paper" id="paper">
+
+    <!-- 제목 -->
+    <div class="doc-title-row" id="titleDisplay">
+      미사터널 안전점검 사진첩(26.06.17)
+    </div>
+
+    <!-- 섹션 컨테이너 -->
+    <div id="sections"></div>
+
+  </div>
+</div>
+
+<!-- 숨겨진 파일 입력 -->
+<input type="file" id="fileInput" accept="image/*">
+
+<script>
+  let targetCell = null; // 클릭된 사진 칸
+  const fileInput = document.getElementById('fileInput');
+
+  /* ── 제목 동기화 ── */
+  function updateTitle() {
+    document.getElementById('titleDisplay').textContent =
+      document.getElementById('mainTitle').value || '(제목 없음)';
+  }
+
+  /* ── 섹션 추가 ── */
+  function addSection(labelText, rows = 2, dualCell = false) {
+    const container = document.getElementById('sections');
+    const sec = document.createElement('table');
+    sec.className = 'section-table';
+
+    // dualCell: 1행 오른쪽 칸을 위아래 2장짜리로 분할
+    const secondCell = dualCell ? dualPhotoCell() : photoCell();
+    let rowsHTML = `<tr>
+          <td class="label-cell" rowspan="${rows}">${labelText.replace('\n','<br>')}</td>
+          ${photoCell()} ${secondCell}
+        </tr>`;
+    for (let i = 1; i < rows; i++) {
+      rowsHTML += `<tr>${photoCell()} ${photoCell()}</tr>`;
+    }
+    sec.innerHTML = `<tbody>${rowsHTML}</tbody>`;
+
+    // 삭제 버튼 행
+    const delRow = document.createElement('div');
+    delRow.style.cssText = 'text-align:right; margin: -2px 0 10px; display:none';
+    delRow.innerHTML = `<button class="btn btn-danger" onclick="removeSection(this)">✕ 이 섹션 삭제</button>`;
+    sec.addEventListener('mouseenter', () => delRow.style.display = 'block');
+    sec.addEventListener('mouseleave', () => delRow.style.display = 'none');
+    delRow.addEventListener('mouseenter', () => delRow.style.display = 'block');
+    delRow.addEventListener('mouseleave', () => delRow.style.display = 'none');
+
+    container.appendChild(sec);
+    container.appendChild(delRow);
+    bindClicks(sec);
+  }
+
+  function removeSection(btn) {
+    const delRow = btn.parentElement;
+    const sec = delRow.previousElementSibling;
+    if (confirm('이 섹션을 삭제할까요?')) {
+      sec.remove();
+      delRow.remove();
+    }
+  }
+
+  /* ── 사진 칸 HTML (1장) ── */
+  function photoCell() {
+    return `
+      <td class="photo-cell">
+        <div class="empty-hint">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <span>클릭하여 사진 추가</span>
+        </div>
+        <button class="remove-btn" title="사진 삭제">✕</button>
+      </td>`;
+  }
+
+  /* ── 사진 칸 HTML (2장, 좌우 분할) ── */
+  function dualPhotoCell() {
+    const slotStyle1 = 'flex:1; position:relative; overflow:hidden; cursor:pointer; border-right:1.5px solid #555;';
+    const slotStyle2 = 'flex:1; position:relative; overflow:hidden; cursor:pointer;';
+    const icon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>`;
+    return `
+      <td class="photo-cell dual-cell" style="padding:0; height:290px; overflow:hidden;">
+        <div style="display:flex; width:100%; height:100%;">
+          <div class="dual-slot" style="${slotStyle1}">
+            <div class="empty-hint" style="font-size:11px;">${icon}<span>사진 추가</span></div>
+            <button class="remove-btn" title="사진 삭제">✕</button>
+          </div>
+          <div class="dual-slot" style="${slotStyle2}">
+            <div class="empty-hint" style="font-size:11px;">${icon}<span>사진 추가</span></div>
+            <button class="remove-btn" title="사진 삭제">✕</button>
+          </div>
+        </div>
+      </td>`;
+  }
+
+  /* ── 클릭 이벤트 바인딩 ── */
+  function bindClicks(table) {
+    // 일반 photo-cell (dual-cell 제외)
+    table.querySelectorAll('.photo-cell:not(.dual-cell)').forEach(cell => {
+      cell.addEventListener('click', e => {
+        if (e.target.classList.contains('remove-btn')) return;
+        if (cell.querySelector('img')) return;
+        targetCell = cell;
+        fileInput.value = '';
+        fileInput.click();
+      });
+      const rmBtn = cell.querySelector('.remove-btn');
+      rmBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        clearCell(cell);
+      });
+    });
+
+    // dual-cell 내부 슬롯
+    table.querySelectorAll('.dual-slot').forEach(slot => {
+      slot.addEventListener('click', e => {
+        if (e.target.classList.contains('remove-btn')) return;
+        if (slot.querySelector('img')) return;
+        targetCell = slot;
+        fileInput.value = '';
+        fileInput.click();
+      });
+      slot.addEventListener('mouseenter', () => { if (!slot.querySelector('img')) slot.style.background = '#f0f5ff'; });
+      slot.addEventListener('mouseleave', () => { slot.style.background = ''; });
+      const rmBtn = slot.querySelector('.remove-btn');
+      rmBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        clearCell(slot);
+        slot.style.cursor = 'pointer';
+      });
+    });
+  }
+
+  function clearCell(el) {
+    const img = el.querySelector(':scope > img');
+    if (img) { URL.revokeObjectURL(img.src); img.remove(); }
+    el.classList.remove('has-photo');
+    const hint = el.querySelector('.empty-hint');
+    if (hint) hint.style.display = '';
+  }
+
+  /* ── 이미지 삽입 공통 함수 ── */
+  function insertImage(cell, dataUrl) {
+    const img = document.createElement('img');
+    img.className = 'cell-photo';
+    img.src = dataUrl;
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit: fill;display:block;';
+    cell.querySelector('.empty-hint').style.display = 'none';
+    const rmBtn = cell.querySelector('.remove-btn');
+    cell.insertBefore(img, rmBtn);
+    cell.classList.add('has-photo');
+    if (cell.classList.contains('dual-slot')) cell.style.cursor = 'default';
+  }
+
+  /* ── 파일 선택 처리 (base64) ── */
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (!file || !targetCell) return;
+    const cell = targetCell;
+    targetCell = null;
+    const reader = new FileReader();
+    reader.onload = (e) => insertImage(cell, e.target.result);
+    reader.readAsDataURL(file);
+  });
+
+  /* ── 드래그 앤 드롭 (base64) ── */
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const slot = el ? el.closest('.dual-slot') : null;
+    const cell = slot || (el ? el.closest('.photo-cell:not(.dual-cell)') : null);
+    if (!cell || cell.classList.contains('has-photo')) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => insertImage(cell, ev.target.result);
+    reader.readAsDataURL(file);
+  });
+
+  /* ── 기본 섹션 2개 로드 ── */
+  addSection('TBM\n활동', 2, true);
+  addSection('점검\n활동', 1);
+</script>
+</body>
+</html>
